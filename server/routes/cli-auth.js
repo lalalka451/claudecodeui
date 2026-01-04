@@ -75,6 +75,7 @@ router.get('/codex/status', async (req, res) => {
 });
 
 async function checkClaudeCredentials() {
+  // Method 1: Check .credentials.json (Web login)
   try {
     const credPath = path.join(os.homedir(), '.claude', '.credentials.json');
     const content = await fs.readFile(credPath, 'utf8');
@@ -91,17 +92,41 @@ async function checkClaudeCredentials() {
         };
       }
     }
-
-    return {
-      authenticated: false,
-      email: null
-    };
   } catch (error) {
-    return {
-      authenticated: false,
-      email: null
-    };
+    // Ignore error and try next method
   }
+
+  // Method 2: Check settings.json/config.json (Local config)
+  try {
+    const homeDir = os.homedir();
+    const configPaths = [
+        path.join(homeDir, '.claude', 'settings.json'),
+        path.join(homeDir, '.claude', 'config.json')
+    ];
+
+    for (const configPath of configPaths) {
+        try {
+            const content = await fs.readFile(configPath, 'utf8');
+            const config = JSON.parse(content);
+            
+            if ((config.env && config.env.ANTHROPIC_AUTH_TOKEN) || config.ANTHROPIC_AUTH_TOKEN) {
+                return {
+                    authenticated: true,
+                    email: 'Authenticated (Local Config)'
+                };
+            }
+        } catch (e) {
+            // Continue to next file
+        }
+    }
+  } catch (error) {
+      // Ignore
+  }
+
+  return {
+    authenticated: false,
+    email: null
+  };
 }
 
 function checkCursorStatus() {

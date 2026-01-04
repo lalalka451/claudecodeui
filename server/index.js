@@ -44,6 +44,47 @@ try {
     console.log('No .env file found or error reading it:', e.message);
 }
 
+// Load configuration from ~/.claude/settings.json or ~/.claude/config.json
+try {
+    const homeDir = os.homedir();
+    const configPaths = [
+        path.join(homeDir, '.claude', 'settings.json'),
+        path.join(homeDir, '.claude', 'config.json')
+    ];
+
+    let configLoaded = false;
+    
+    for (const configPath of configPaths) {
+        if (fs.existsSync(configPath)) {
+            console.log(`Loading configuration from ${configPath}`);
+            const configFile = fs.readFileSync(configPath, 'utf8');
+            const config = JSON.parse(configFile);
+            
+            if (config.env) {
+                Object.entries(config.env).forEach(([key, value]) => {
+                    if (!process.env[key]) {
+                        process.env[key] = value;
+                    }
+                });
+            }
+            
+            // Also check for flat structure (not nested in env)
+            if (config.ANTHROPIC_AUTH_TOKEN && !process.env.ANTHROPIC_AUTH_TOKEN) {
+                process.env.ANTHROPIC_AUTH_TOKEN = config.ANTHROPIC_AUTH_TOKEN;
+            }
+            
+            configLoaded = true;
+            break; 
+        }
+    }
+    
+    if (!configLoaded) {
+        console.log('No Claude configuration file found in ~/.claude/');
+    }
+} catch (e) {
+    console.log('Error reading Claude configuration:', e.message);
+}
+
 console.log('PORT from env:', process.env.PORT);
 
 import express from 'express';
